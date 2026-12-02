@@ -1,0 +1,87 @@
+digraph CMA {
+  rankdir=LR;
+  ranksep=1.1; nodesep=0.5; splines=polyline; newrank=true;
+  bgcolor="white";
+  fontname="Helvetica";
+  node [fontname="Helvetica", fontsize=10, shape=box, style="rounded,filled", fillcolor="#F7F7F5", color="#3B3A36", penwidth=1.4];
+  edge [fontname="Helvetica", fontsize=9, color="#3B3A36", penwidth=1.4];
+  graph [fontname="Helvetica", fontsize=11, labelloc=t];
+
+  /* ---------- CADEIA PRINCIPAL: funciona sozinha, do dia 31 ---------- */
+  L1 [label=<<TABLE BORDER="0" CELLBORDER="0" CELLSPACING="1">
+    <TR><TD><B>1. AQUISIÇÃO</B></TD></TR>
+    <TR><TD ALIGN="LEFT">HS WIM: pesagens individuais</TD></TR>
+    <TR><TD ALIGN="LEFT">SCA: leituras de 1 minuto</TD></TR>
+    <TR><TD ALIGN="LEFT">SAT: eventos de veículo</TD></TR>
+    <TR><TD ALIGN="LEFT"><I>nível bruto, não persistido</I></TD></TR></TABLE>>];
+
+  L2 [label=<<TABLE BORDER="0" CELLBORDER="0" CELLSPACING="1">
+    <TR><TD><B>2. TRATAMENTO</B></TD></TR>
+    <TR><TD ALIGN="LEFT">filtro de confundidor</TD></TR>
+    <TR><TD ALIGN="LEFT">3S2 | cond. atmosférica | dia da semana</TD></TR>
+    <TR><TD ALIGN="LEFT">outliers: Cook &gt; 4/n, alavancagem</TD></TR>
+    <TR><TD ALIGN="LEFT">n ≥ 25% da mediana</TD></TR></TABLE>>];
+
+  L3 [label=<<TABLE BORDER="0" CELLBORDER="0" CELLSPACING="1">
+    <TR><TD><B>3. MODELAGEM</B></TD></TR>
+    <TR><TD ALIGN="LEFT">M, n, MSE do dia</TD></TR>
+    <TR><TD ALIGN="LEFT">desvio = M − R   |   z = |desvio| ÷ limite</TD></TR>
+    <TR><TD ALIGN="LEFT">reta: β₁, R², resíduos</TD></TR>
+    <TR><TD ALIGN="LEFT"><B>teste t: a deriva é real?</B></TD></TR></TABLE>>];
+
+  L4 [label=<<TABLE BORDER="0" CELLBORDER="0" CELLSPACING="1">
+    <TR><TD><B>4. DIAGNÓSTICO</B></TD></TR>
+    <TR><TD ALIGN="LEFT"><B>saúde S = 100 (1 - z/2)</B></TD></TR>
+    <TR><TD ALIGN="LEFT"><B>repetibilidade IR = 100 (2 - w)</B></TD></TR>
+    <TR><TD ALIGN="LEFT">faixa | prazo (Taylor) | aceleração (razão de inclinações)</TD></TR>
+    <TR><TD ALIGN="LEFT">sinalizadores: travamento, incoerência, ocupação</TD></TR></TABLE>>];
+
+  L5 [label=<<TABLE BORDER="0" CELLBORDER="0" CELLSPACING="1">
+    <TR><TD><B>5. DECISÃO</B></TD></TR>
+    <TR><TD ALIGN="LEFT"><B>camada 1: BLOQUEIO</B></TD></TR>
+    <TR><TD ALIGN="LEFT">travado | fora do limite legal</TD></TR>
+    <TR><TD ALIGN="LEFT"><B>camada 2: fila por chave</B></TD></TR>
+    <TR><TD ALIGN="LEFT">urgência = máx(presente, futura)</TD></TR>
+    <TR><TD ALIGN="LEFT"><B>chave = criticidade × urgência</B></TD></TR></TABLE>>];
+
+  SAI1 [shape=note, fillcolor="#EDE9DD", label="AÇÃO IMEDIATA\n(bloqueio)"];
+  SAI2 [shape=note, fillcolor="#EDE9DD", label="FILA ORDENADA\n+ justificativa\n+ ação recomendada"];
+
+  L1 -> L2 [label="milhares/dia"];
+  L2 -> L3 [label="1 registro\npor ativo/dia"];
+  L3 -> L4;
+  L4 -> L5;
+  L5 -> SAI1;
+  L5 -> SAI2;
+
+  /* ---------- ENTRADAS LATERAIS, por fora do fluxo diario ---------- */
+  REF [shape=cylinder, fillcolor="#DCE5DA", label="R e MSE₀\nCONGELADOS\n30 d pós-calibração"];
+  PAR [shape=cylinder, fillcolor="#DCE5DA", label="16 parâmetros\ndeclarados"];
+  CRI [shape=cylinder, fillcolor="#DCE5DA", label="criticidade =\nconsequência × exposição\n(cadastro)"];
+  REF -> L3 [style=bold, constraint=false];
+  PAR -> L3 [style=bold, constraint=false];
+  CRI -> L5 [style=bold, constraint=false];
+  { rank=same; L3; REF; PAR; }
+  { rank=same; L5; CRI; }
+
+  /* ---------- ML: AO LADO, NAO DENTRO ---------- */
+  subgraph cluster_ml {
+    label="MACHINE LEARNING  ·  melhora o sistema, não habilita o sistema  ·  remova tudo isto e a cadeia continua fechando";
+    style="dashed,rounded"; color="#8A8578"; fontsize=10; fontcolor="#6B6657";
+    node [style="rounded,dashed,filled", fillcolor="#FAF6EC", color="#8A8578", penwidth=1.2];
+    M1 [label="calibrar contra histórico real\nos parâmetros que dependem\nde desfecho"];
+    M2 [label="aprender a forma da curva\nde degradação\n(regressão múltipla)"];
+    M3 [label="modelar o confundidor\nem vez de filtrar"];
+    M4 [label="probabilidade de falha treinada\nem intervenções registradas\n(regressão logística)"];
+    M5 [label="detecção de anomalia\nnão supervisionada"];
+  }
+  BASE [shape=cylinder, style="filled", fillcolor="#DCE5DA", color="#3B3A36", penwidth=1.4,
+        label="HISTÓRICO ACUMULADO\n1 registro por ativo/dia"];
+  L2 -> BASE [style=bold, constraint=false, label="acumula"];
+  edge [style=dashed, color="#8A8578", penwidth=1.1];
+  BASE -> M1; BASE -> M2; BASE -> M3; BASE -> M4; BASE -> M5;
+  { rank=same; M1; M2; M3; M4; M5; }
+  { rank=same; L1; BASE; }
+  M1 -> L3 [constraint=false]; M2 -> L3 [constraint=false]; M3 -> L2 [constraint=false];
+  M4 -> L4 [constraint=false]; M5 -> L4 [constraint=false];
+}
